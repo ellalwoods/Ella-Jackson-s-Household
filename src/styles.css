@@ -813,6 +813,9 @@ a.pill-sm.detail-link { display: inline-flex; align-items: center; color: var(--
 .link-btn.small { font-size: 12px; padding: 0; }
 .shop-line > .shop-expiry { flex-basis: 100%; }
 .shop-stock { margin-top: 14px; }
+.shop-expiry { flex-wrap: wrap; }
+.shop-to-pantry { margin-left: auto; }
+.shop-stocked { margin: 10px 0 0; color: var(--ink); }
 /* A ticked item fades slowly from the moment it's ticked (5s, matching FADE_MS), then moves down to Bought. */
 .shop-line.fading { animation: shop-fade 5s linear forwards; }
 @keyframes shop-fade { from { opacity: 1; } to { opacity: 0; } }

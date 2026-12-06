@@ -99,8 +99,8 @@ export default function ShopPage({ D, update, mon, label, items, skipped, pendin
     w.document.write('<pre style="font:16px/1.7 Hanken Grotesk,system-ui,sans-serif;padding:32px;white-space:pre-wrap">' + text().replace(/</g, '&lt;') + '</pre>');
     w.document.close(); w.focus(); w.print();
   };
-  const stockTicked = () => {
-    const got = items.filter(isTicked);
+  /** Puts items in the pantry (with any use-by dates typed in); they then leave the shopping list. */
+  const stock = (got: ShopItem[]) => {
     const exp: Record<string, string> = {};
     got.forEach(i => { const d = dates[tick(i)]; if (d) exp[i.id] = d; });
     update(x => {
@@ -109,6 +109,14 @@ export default function ShopPage({ D, update, mon, label, items, skipped, pendin
       // Hand-added and carried-over items leave the list once they're in the pantry.
       got.filter(i => i.manual || i.carried).forEach(i => delete x.shopTicks[tick(i)]);
     });
+  };
+  const stockTicked = () => stock(items.filter(isTicked));
+  // A short "added to the pantry" note after adding one item, since the row then leaves the list.
+  const [stocked, setStocked] = useState<string | null>(null);
+  const stockOne = (i: ShopItem) => {
+    stock([i]);
+    setStocked(i.name);
+    window.setTimeout(() => setStocked(n => (n === i.name ? null : n)), 3000);
   };
   const removeManual = (id: string) => update(x => {
     for (const w of Object.keys(x.shopExtras)) {
@@ -157,6 +165,7 @@ export default function ShopPage({ D, update, mon, label, items, skipped, pendin
           <div className="shop-expiry">
             <ExpiryInput label="Use by" compact value={dates[k] ?? ''} onChange={v => setDate(k, v)} />
             {!dates[k] && <span className="note">optional</span>}
+            <button className="link-btn small shop-to-pantry" onClick={() => stockOne(i)}>+ Add to pantry</button>
           </div>
         )}
       </div>
@@ -220,6 +229,8 @@ export default function ShopPage({ D, update, mon, label, items, skipped, pendin
       ))}
       {items.length > 0 && !shown.length && <p className="empty">{toBuy.length ? 'Nothing in this section.' : 'All bought ✓'}</p>}
       {!items.length && <p className="empty">Nothing to buy. Plan some meals, add an item, or everything’s already in the pantry.</p>}
+
+      {stocked && <p className="note shop-stocked" role="status">✓ {stocked} added to the pantry</p>}
 
       {/* This week's archive: what's been ticked off. Untick to put something back on the list. */}
       {bought.length > 0 && (
