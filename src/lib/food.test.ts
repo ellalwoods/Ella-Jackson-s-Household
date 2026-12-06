@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, key, weekStart } from './dates';
 import { HouseholdData, seed } from './model';
-import { addToPantry, bucketAverage, costContext, pendingPicks, searchRecipes, weekMeals, guessSection, expiry, weekBudget, fmtAmount, recipeCost, shoppingList, stockUp, toBase } from './food';
+import { addToPantry, bucketAverage, costContext, pendingPicks, searchRecipes, weekMeals, guessSection, expiry, weekBudget, fmtAmount, recipeCost, shoppingList, stockUp, toBase, pantryKey } from './food';
 
 const mon = weekStart(new Date(2026, 8, 23)); // Mon 21 Sep 2026
 const wk = key(mon);
@@ -51,16 +51,29 @@ it('adds up the week, buys whole packs and skips what the pantry covers', () => 
   D.pantry.push({ name: 'Rice', state: 'Full', qty: 500, unit: 'g' });
   expect(shoppingList(D, mon).items.some(i => i.name === 'Rice')).toBe(false);
 
-  D.pantry[1].qty = 100; // short by 350 g → still one 1 kg bag
-  const again = shoppingList(D, mon).items.find(i => i.name === 'Rice')!;
-  expect(again.status).toBe('Have 100 g');
-  expect(again.packs).toBe(1);
+  // Any amount in the pantry keeps it off the list, even less than the week uses.
+  D.pantry[1].qty = 100;
+  expect(shoppingList(D, mon).items.some(i => i.name === 'Rice')).toBe(false);
+  D.pantry[1].qty = 0; // run out → back on the list
+  expect(shoppingList(D, mon).items.find(i => i.name === 'Rice')!.status).toBe('Run out');
+});
+
+it('matches the pantry by a looser name', () => {
+  expect(pantryKey('Garlic cloves')).toBe(pantryKey('Garlic'));
+  expect(pantryKey('Lemons')).toBe(pantryKey('lemon'));
+  expect(pantryKey('Small Hot Chillies')).toBe(pantryKey('Small hot chilli'));
+  expect(pantryKey('Fresh basil')).toBe(pantryKey('Basil'));
+  expect(pantryKey('Brown onion')).not.toBe(pantryKey('Red onion'));
+  const D = household();
+  D.pantry.push({ name: 'Eggs', state: 'Half' });
+  expect(shoppingList(D, mon).items.some(i => i.name === 'Egg')).toBe(false);
 });
 
 it('puts the leftover in the pantry after shopping, allowing for the week', () => {
   const D = household();
   D.pantry.push({ name: 'Rice', state: 'Full', qty: 100, unit: 'g' });
-  const { items } = shoppingList(D, mon);
+  // Bought anyway (e.g. ticked from an older list): the pantry gets the leftover.
+  const { items } = shoppingList({ ...D, pantry: D.pantry.slice(0, 1) }, mon);
   stockUp(D, items, wk);
   const rice = D.pantry.find(p => p.name === 'Rice')!;
   expect(rice).toMatchObject({ qty: 650, unit: 'g', forWeek: wk }); // 100 + 1000 − 450

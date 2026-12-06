@@ -10,8 +10,8 @@ import type { Update } from '../Household';
 
 export const stockRule = (INCLUDE_LOW
   ? 'Low and Replace go on the shopping list; Full and Half don’t.'
-  : 'Only Replace goes on the shopping list.') +
-  ' Tracked amounts are used before buying more.';
+  : 'Anything in the pantry stays off the shopping list; mark it Replace when you need more.') +
+  ' A tracked amount of 0 counts as run out.';
 
 export default function PantryPage({ D, update }: { D: HouseholdData; update: Update }) {
   const [q, setQ] = useState('');

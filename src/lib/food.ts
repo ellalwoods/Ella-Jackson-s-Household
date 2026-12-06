@@ -341,25 +341,38 @@ export function shoppingList(D: HouseholdData, mon: Date, today = new Date()) {
 /** "week of 2 Nov" */
 export const shortWeek = (mon: Date) => 'week of ' + mon.getDate() + ' ' + MON[mon.getMonth()];
 
+/**
+ * A looser name for matching recipe ingredients to the pantry, so small differences don't
+ * put something on the list you already have: "Garlic cloves" = "Garlic", "Lemons" = "Lemon",
+ * "Fresh basil" = "Basil", "Chillies" = "Chilli".
+ */
+export function pantryKey(name: string) {
+  const words = norm(name).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean);
+  const kept = words.filter(w => !['fresh', 'clove', 'cloves', 'of'].includes(w));
+  return (kept.length ? kept : words).map(w => (w.length > 3 ? w.replace(/(ies|es|s|y|i)$/, '') : w)).join(' ');
+}
+
 /** What one week's meals need, after what's already in the pantry. */
 function mealItems(D: HouseholdData, mon: Date, today: Date) {
   const wk = key(mon);
   // Expired items don't count as stock.
-  const pantry = new Map(D.pantry.filter(p => !expiry(p.expires, today)?.expired).map(p => [norm(p.name), p]));
+  const fresh = D.pantry.filter(p => !expiry(p.expires, today)?.expired);
+  const pantry = new Map(fresh.map(p => [norm(p.name), p]));
+  const loose = new Map(fresh.map(p => [pantryKey(p.name), p]));
   const expired = new Set(D.pantry.filter(p => expiry(p.expires, today)?.expired).map(p => norm(p.name)));
   const prices = priceMap(D), staples = stapleSet(D);
   const items: ShopItem[] = [], skipped: Skipped[] = [];
 
   weekNeeds(D, mon).forEach((n, lk) => {
-    const p = pantry.get(lk), have = pantryAmount(p), need = n.exact ? n.need : null;
+    const p = pantry.get(lk) ?? loose.get(pantryKey(n.name)), have = pantryAmount(p), need = n.exact ? n.need : null;
     let short: Amount | null = need, status: string;
 
     if (have) {
       if (p!.forWeek === wk) { skipped.push({ name: n.name, note: 'bought' }); return; }
       if (need && have.dim === need.dim) {
-        if (have.v >= need.v) { skipped.push({ name: n.name, note: fmtAmount(have) }); return; }
-        short = { dim: need.dim, v: need.v - have.v };
-        status = have.v > 0 ? 'Have ' + fmtAmount(have) : 'Run out';
+        // Anything already in the pantry stays off the list, even if it's less than the recipes use.
+        if (have.v > 0) { skipped.push({ name: n.name, note: fmtAmount(have) }); return; }
+        status = 'Run out';
       } else {
         if (have.v > 0) { skipped.push({ name: n.name, note: fmtAmount(have) }); return; }
         status = 'Run out';

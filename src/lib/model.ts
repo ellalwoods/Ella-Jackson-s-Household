@@ -27,7 +27,7 @@ export type StockState = (typeof STATES)[number];
 export const STATE_COLORS: Record<StockState, string> = { Full: '#7FCBB4', Half: '#C3A8DE', Low: '#EBD37A', Replace: '#F4A08E' };
 
 /** When true, Low items still go on the shopping list (only Full/Half are skipped). */
-export const INCLUDE_LOW = true;
+export const INCLUDE_LOW = false; // Low still counts as in the pantry: only Replace (or run out) goes on the list.
 
 /** Amounts are kept as typed (string) while editing; read them with `num`. */
 export type Amount = number | string;
