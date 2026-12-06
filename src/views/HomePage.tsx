@@ -5,7 +5,7 @@ import EventDialog from './EventDialog';
 import type { Update } from '../Household';
 
 const LONG_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const dowOf = (d: Date) => (d.getDay() + 6) % 7;
+const dowOf = (d: Date) => (d.getDay() + 6) % 7; // 0 = Monday, for LONG_DAYS
 
 interface Props {
   D: HouseholdData; update: Update;
@@ -92,7 +92,7 @@ export default function HomePage({ D, update, shopCount, ellaLeft, jacksonLeft, 
         {coming.map(({ d, k, meals, events, chores }) => {
           return (
             <div key={k} className="coming-day">
-              <div className="coming-date"><span>{DOW[dowOf(d)]}</span><b>{d.getDate()}</b></div>
+              <div className="coming-date"><span>{DOW[d.getDay()]}</span><b>{d.getDate()}</b></div>
               <div className="coming-body">
                 {meals.map(m => (
                   <button key={m.meal} className="coming-line" onClick={onPlan}>

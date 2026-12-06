@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DOW, key } from '../lib/dates';
+import { DOW_MON, key } from '../lib/dates';
 import { CHORE_OWNERS, ChoreOwner, describe, HouseholdData, nextOwner, norm, OWNERS, Schedule, uid } from '../lib/model';
 import { confirmRemove } from './confirm';
 import type { Update } from '../Household';
@@ -79,8 +79,9 @@ export default function ChoresPage({ D, update }: { D: HouseholdData; update: Up
         </select>
         {type === 'weekly' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 4 }}>
-            {DOW.map((l, i) => {
-              const on = days.indexOf(i) >= 0;
+            {/* Sunday first, like the week; saved by day number where 0 is Monday. */}
+            {[6, 0, 1, 2, 3, 4, 5].map(i => {
+              const l = DOW_MON[i], on = days.indexOf(i) >= 0;
               return (
                 <button key={l} onClick={() => setDays(on ? days.filter(z => z !== i) : days.concat(i))}
                   style={{ height: 'var(--h-sm)', borderRadius: 'var(--r-field)', cursor: 'pointer', fontSize: 12, fontWeight: 600, border: '1px solid var(--border)', background: on ? 'var(--ink)' : '#fff', color: on ? '#fff' : 'var(--ink)' }}>{l}</button>

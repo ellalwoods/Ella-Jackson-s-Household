@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { addDays, isoWeek, mondayOf, weekLabel as fmtWeek } from './lib/dates';
+import { addDays, weekNumber, weekStart, weekLabel as fmtWeek } from './lib/dates';
 import type { HouseholdData } from './lib/model';
 import { pendingPicks, shoppingList, weekBudget, weekMeals } from './lib/food';
 import { DOW } from './lib/dates';
@@ -58,12 +58,12 @@ export default function Household({ data: D, update, status }: Props) {
   const [calOff, setCalOff] = useState(0);
 
   const today = new Date();
-  const mon = addDays(mondayOf(today), week * 7);
+  const mon = addDays(weekStart(today), week * 7);
   const label = fmtWeek(mon);
   /** "Last week", "This week", "Next week", then the dates further out. */
   const relWeek = week === 0 ? 'This week' : week === 1 ? 'Next week' : week === -1 ? 'Last week' : null;
   const shop = useMemo(() => shoppingList(D, mon), [D, +mon]);
-  const thisWeek = useMemo(() => weekBudget(D, mondayOf(new Date())), [D]);
+  const thisWeek = useMemo(() => weekBudget(D, weekStart(new Date())), [D]);
   // Planned meals whose bucket items haven't all been picked yet (they can't go on the list).
   const pending = weekMeals(D, mon).flatMap(m => pendingPicks(m, D).map(p =>
     DOW[m.day] + ' ' + MEAL_LABEL[m.meal].toLowerCase() + ' (' + m.recipe.name + '): pick ' + (p.use.count - p.picked) + ' from ' + p.bucket!.name));
@@ -84,7 +84,7 @@ export default function Household({ data: D, update, status }: Props) {
   };
   const title: Record<Page, [string, string]> = {
     home: ['Today', longDate(today)],
-    plan: [label, (relWeek ? relWeek + ' · ' : '') + 'Week ' + isoWeek(mon)],
+    plan: [label, (relWeek ? relWeek + ' · ' : '') + 'Week ' + weekNumber(mon)],
     chores: ['Chores', D.chores.length + ' chores'],
     shop: ['Shopping list', (relWeek ?? label) + ' · ' + shop.items.length + ' to buy'],
     recipes: ['Recipes', mealRecipes(D).length + ' saved'],
@@ -142,7 +142,7 @@ export default function Household({ data: D, update, status }: Props) {
         </div>
         <div className="page">
           {page === 'home' && (
-            <HomePage D={D} update={update} shopCount={shoppingList(D, mondayOf(today)).items.length} ellaLeft={thisWeek.ellaLeft} jacksonLeft={thisWeek.jacksonLeft}
+            <HomePage D={D} update={update} shopCount={shoppingList(D, weekStart(today)).items.length} ellaLeft={thisWeek.ellaLeft} jacksonLeft={thisWeek.jacksonLeft}
               onPlan={() => { setWeek(0); open('week', 'plan'); }} onShop={() => { setWeek(0); open('food', 'shop'); }}
               onMoney={() => { setWeek(0); open('money', 'spend'); }} onCalendar={() => open('calendar')} />
           )}

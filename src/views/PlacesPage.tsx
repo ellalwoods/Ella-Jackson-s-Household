@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DOW, dowIndex, MON, parse, key } from '../lib/dates';
+import { DOW, MON, parse, key } from '../lib/dates';
 import { dropTag, HouseholdData, MEAL_LABEL, removeTag, renameTag, swapTag, tagUses, Meal, money, norm, Place, PLACE_KIND_LABEL, PLACE_KINDS, PlaceKind, uid } from '../lib/model';
 import type { Update } from '../Household';
 import { safeLink, TagEdit } from './RecipeEditor';
@@ -153,7 +153,7 @@ export default function PlacesPage({ D, update }: { D: HouseholdData; update: Up
 /** When each place was last (or is next) planned as a meal out. */
 function placeVisits(D: HouseholdData) {
   const today = key(new Date()), out = new Map<string, { last?: string; next?: string }>();
-  const fmt = (k: string, meal: string) => { const d = parse(k); return DOW[dowIndex(d)] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] + ' ' + MEAL_LABEL[meal as Meal].toLowerCase(); };
+  const fmt = (k: string, meal: string) => { const d = parse(k); return DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] + ' ' + MEAL_LABEL[meal as Meal].toLowerCase(); };
   const entries = Object.entries(D.eatOutPlace).map(([slot, id]) => ({ id, k: slot.split('|')[0], meal: slot.split('|')[1] })).sort((a, b) => a.k.localeCompare(b.k));
   for (const e of entries) {
     const v = out.get(e.id) ?? {};

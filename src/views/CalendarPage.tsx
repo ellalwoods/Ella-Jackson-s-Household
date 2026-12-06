@@ -1,4 +1,4 @@
-import { addDays, DOW, key, MONL, mondayOf, weekOffsetOf } from '../lib/dates';
+import { addDays, DOW, key, MONL, weekStart, weekOffsetOf } from '../lib/dates';
 import { useState } from 'react';
 import { CalEvent, EAT_OUT, eatOutName, HouseholdData, MEALS, norm, occurs, OWNERS, soft } from '../lib/model';
 import type { Update } from '../Household';
@@ -16,7 +16,7 @@ export default function CalendarPage({ D, update, mon, calOff, setCalOff, onPick
   const today = new Date(), tk = key(today), end = addDays(mon, 6);
   const rBy = new Map(D.recipes.map(r => [r.id, r]));
   const base = new Date(mon.getFullYear(), mon.getMonth() + calOff, 1);
-  const start = mondayOf(base);
+  const start = weekStart(base);
   const cells = [];
   for (let i = 0; i < 42; i++) {
     const d = addDays(start, i), k = key(d), inM = d.getMonth() === base.getMonth(), inW = d >= mon && d <= end;

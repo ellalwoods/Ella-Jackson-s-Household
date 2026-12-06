@@ -1,4 +1,7 @@
-export const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** Day names in week order: the week starts on Sunday. */
+export const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** Day names by `dowIndex` (0 = Monday), the numbering saved chore schedules use. */
+export const DOW_MON = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -18,7 +21,8 @@ export const addDays = (d: Date, n: number) => {
   return x;
 };
 
-export const mondayOf = (d: Date) => addDays(d, -((d.getDay() + 6) % 7));
+/** The Sunday a week starts on. Weekly data (budget spends, shopping extras…) is saved under this date. */
+export const weekStart = (d: Date) => addDays(d, -d.getDay());
 
 /** 0 = Monday … 6 = Sunday. */
 export const dowIndex = (d: Date) => (d.getDay() + 6) % 7;
@@ -27,6 +31,9 @@ export const ord = (n: number) => {
   const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 };
+
+/** Week number for a Sunday-start week: the ISO number of its Monday, which most of its days share. */
+export const weekNumber = (start: Date) => isoWeek(addDays(start, 1));
 
 export const isoWeek = (d: Date) => {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -37,7 +44,7 @@ export const isoWeek = (d: Date) => {
 };
 
 export const weekOffsetOf = (d: Date, today: Date) =>
-  Math.round((+mondayOf(d) - +mondayOf(today)) / (7 * 864e5));
+  Math.round((+weekStart(d) - +weekStart(today)) / (7 * 864e5));
 
 export function weekLabel(mon: Date) {
   const end = addDays(mon, 6);

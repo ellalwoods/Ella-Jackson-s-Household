@@ -1,8 +1,8 @@
 import { describe as group, expect, it } from 'vitest';
-import { addDays, key, mondayOf, weekLabel } from './dates';
+import { addDays, key, weekStart, weekLabel } from './dates';
 import { budget, Category, describe, eatOutName, removeTag, renameTag, tagUses, HouseholdData, migrate, money, num, occurs, seed, setShare } from './model';
 
-const mon = mondayOf(new Date(2026, 8, 23)); // Mon 21 Sep 2026
+const mon = new Date(2026, 8, 21); // Mon 21 Sep 2026
 
 group('occurs / describe', () => {
   it('handles weekly, every-N, monthly and one-off chores', () => {
@@ -127,3 +127,26 @@ group('shared tags', () => {
   });
 });
 
+
+it('starts weeks on Sunday', () => {
+  expect(key(weekStart(new Date(2026, 8, 23)))).toBe('2026-09-20');
+  expect(key(weekStart(new Date(2026, 8, 20)))).toBe('2026-09-20');
+  expect(key(weekStart(new Date(2026, 8, 26)))).toBe('2026-09-20');
+});
+
+it('moves weekly data from Monday-start weeks to Sunday-start weeks, once', () => {
+  const d: any = seed(new Date(2026, 8, 23));
+  delete d.weekStarts;
+  d.spends = { '2026-09-21': [{ id: 's', cat: 'c', amount: 5, who: 'ella' }] };
+  d.shopExtras = { '2026-09-21': [{ id: 'm', name: 'Milk' }] };
+  d.shopTicks = { '2026-09-21|rice': 1, 'c:2026-09-14:eggs': 1, m: 1 };
+  d.shopFrom = '2026-09-14';
+  const out = migrate(d)!;
+  expect(Object.keys(out.spends)).toEqual(['2026-09-20']);
+  expect(Object.keys(out.shopExtras)).toEqual(['2026-09-20']);
+  expect(Object.keys(out.shopTicks).sort()).toEqual(['2026-09-20|rice', 'c:2026-09-13:eggs', 'm']);
+  expect(out.shopFrom).toBe('2026-09-13');
+  // A second load leaves Sunday keys alone, even if a Monday key turns up.
+  out.spends['2026-09-28'] = [];
+  expect(Object.keys(migrate(out)!.spends).sort()).toEqual(['2026-09-20', '2026-09-28']);
+});

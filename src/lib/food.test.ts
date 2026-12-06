@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, key, mondayOf } from './dates';
+import { addDays, key, weekStart } from './dates';
 import { HouseholdData, seed } from './model';
 import { addToPantry, bucketAverage, costContext, pendingPicks, searchRecipes, weekMeals, guessSection, expiry, weekBudget, fmtAmount, recipeCost, shoppingList, stockUp, toBase } from './food';
 
-const mon = mondayOf(new Date(2026, 8, 23)); // Mon 21 Sep 2026
+const mon = weekStart(new Date(2026, 8, 23)); // Mon 21 Sep 2026
 const wk = key(mon);
 
 function household(): HouseholdData {
@@ -232,7 +232,7 @@ describe('mini recipes in buckets', () => {
     D.recipes.push({ id: 'sv', name: 'Salsa verde', mini: true, meals: [], ingredients: [{ name: 'Parsley', qty: 1, unit: 'each' }, { name: 'Capers', qty: 50, unit: 'g' }] });
     D.prices.push({ name: 'Parsley', qty: 1, unit: 'each', price: 3 }, { name: 'Capers', qty: 100, unit: 'g', price: 4 });
     D.buckets.push({ id: 'gar', name: 'Garnishes', items: [{ name: 'Salsa verde', recipe: 'sv' }, { name: 'Chives', qty: 1, unit: 'each' }] });
-    const mon = mondayOf(new Date(2026, 8, 23)), k = key(mon);
+    const mon = weekStart(new Date(2026, 8, 23)), k = key(mon);
     const bol = D.recipes.find(r => r.id === 'bol')!;
     bol.buckets = [{ bucket: 'gar', count: 1 }];
     D.picks[k + '|dinner'] = { gar: ['Salsa verde'] };
@@ -248,7 +248,7 @@ describe('mini recipes in buckets', () => {
 describe('the list carries on from week to week', () => {
   it('keeps unbought items from earlier weeks and hand-added items, until bought', () => {
     const D = seed();
-    const mon = mondayOf(new Date(2026, 10, 9)), last = addDays(mon, -7);
+    const mon = weekStart(new Date(2026, 10, 9)), last = addDays(mon, -7);
     D.shopFrom = key(last);
     D.pantry = [];
     const r = D.recipes[0];
@@ -266,7 +266,7 @@ describe('the list carries on from week to week', () => {
   });
   it('does not look back before carrying over began', () => {
     const D = seed();
-    const mon = mondayOf(new Date(2026, 10, 9));
+    const mon = weekStart(new Date(2026, 10, 9));
     D.shopFrom = key(mon);
     D.plan = { [key(addDays(mon, -7))]: { dinner: D.recipes[0].id } } as any;
     expect(shoppingList(D, mon).items.filter(i => i.carried)).toEqual([]);

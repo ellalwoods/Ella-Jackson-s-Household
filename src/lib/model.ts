@@ -1,4 +1,4 @@
-import { addDays, DOW, dowIndex, key, MON, mondayOf, ord, parse } from './dates';
+import { addDays, DOW_MON, dowIndex, key, MON, weekStart, ord, parse } from './dates';
 import { peopleIn, Txn, upgradeSplits } from './split';
 
 export type PersonId = 'ella' | 'jackson';
@@ -217,6 +217,8 @@ export interface HouseholdData {
   shopTicks: Record<string, 1>;
   /** Optional use-by dates typed in when ticking, by the same keys. */
   shopUseBy: Record<string, string>;
+  /** Set once weekly data has moved from Monday-start to Sunday-start weeks. */
+  weekStarts?: 'sun';
   buckets: Bucket[];
   /** Every recipe tag you've made, so they can be reused. */
   recipeTags: string[];
@@ -248,7 +250,7 @@ export const mealRecipes = (D: HouseholdData) => D.recipes.filter(r => !r.mini);
 export const miniRecipes = (D: HouseholdData) => D.recipes.filter(r => r.mini);
 
 export function seed(today = new Date()): HouseholdData {
-  const m = mondayOf(today), k = (i: number) => key(addDays(m, i));
+  const m = weekStart(today), k = (i: number) => key(addDays(m, i));
   const plan: HouseholdData['plan'] = { [k(0)]: { dinner: 'bol' }, [k(1)]: { dinner: 'stir' }, [k(3)]: { dinner: 'tray' } };
   return {
     incomes: [
@@ -306,7 +308,7 @@ export function seed(today = new Date()): HouseholdData {
     tags: [],
     shopExtras: {},
     shopSections: {},
-    shopFrom: key(mondayOf(new Date())),
+    shopFrom: key(weekStart(new Date())),
     shopCleared: {},
     shopTicks: {},
     shopUseBy: {},
@@ -318,8 +320,39 @@ export function seed(today = new Date()): HouseholdData {
     placeTags: [],
     picks: {},
     txns: [],
+    weekStarts: 'sun',
     splitPeople: [],
   };
+}
+
+const isMondayKey = (k: string) => /^\d{4}-\d{2}-\d{2}$/.test(k) && parse(k).getDay() === 1;
+const toSunday = (k: string) => key(addDays(parse(k), -1));
+
+/** Re-keys every week-keyed field from Monday dates to the Sunday before. */
+function moveWeeksToSunday(d: any) {
+  const byWeek = (o: Record<string, any> | undefined) => {
+    if (!o) return;
+    for (const k of Object.keys(o)) if (isMondayKey(k)) {
+      const to = toSunday(k), v = o[k];
+      o[to] = Array.isArray(v) && Array.isArray(o[to]) ? [...o[to], ...v] : v;
+      delete o[k];
+    }
+  };
+  // Keys that start with a week: `${week}|…`.
+  const prefixed = (o: Record<string, any> | undefined) => {
+    if (!o) return;
+    for (const k of Object.keys(o)) {
+      const w = k.slice(0, 10);
+      if (k[10] === '|' && isMondayKey(w)) { o[toSunday(w) + k.slice(10)] = o[k]; delete o[k]; continue; }
+      // Carried-over items: `c:${week}:${name}`.
+      const c = k.slice(2, 12);
+      if (k.startsWith('c:') && k[12] === ':' && isMondayKey(c)) { o['c:' + toSunday(c) + k.slice(12)] = o[k]; delete o[k]; }
+    }
+  };
+  byWeek(d.spends); byWeek(d.extras); byWeek(d.shopExtras);
+  prefixed(d.shopTicks); prefixed(d.shopUseBy); prefixed(d.shopCleared);
+  if (typeof d.shopFrom === 'string' && isMondayKey(d.shopFrom)) d.shopFrom = toSunday(d.shopFrom);
+  for (const p of Array.isArray(d.pantry) ? d.pantry : []) if (typeof p.forWeek === 'string' && isMondayKey(p.forWeek)) p.forWeek = toSunday(p.forWeek);
 }
 
 /** Upgrades older saved data: the prototype's single income, `cupboard` → `pantry`, plain-text ingredients, dinner-only plans. */
@@ -333,10 +366,13 @@ export function migrate(d: any): HouseholdData | null {
     ];
   }
   delete d.income;
-  d.recipes ??= []; d.plan ??= {}; d.chores ??= []; d.done ??= {}; d.prices ??= []; d.staples ??= []; d.extras ??= {}; d.spends ??= {}; d.events ??= []; d.tags ??= []; d.shopExtras ??= {}; d.shopSections ??= {}; d.shopFrom ??= key(mondayOf(new Date())); d.shopCleared ??= {}; d.shopTicks ??= {}; d.shopUseBy ??= {}; d.buckets ??= []; d.recipeTags ??= []; d.eatOut ??= {}; d.eatOutPlace ??= {}; d.places ??= []; d.placeTags ??= []; d.picks ??= {}; d.splitPeople ??= [];
+  d.recipes ??= []; d.plan ??= {}; d.chores ??= []; d.done ??= {}; d.prices ??= []; d.staples ??= []; d.extras ??= {}; d.spends ??= {}; d.events ??= []; d.tags ??= []; d.shopExtras ??= {}; d.shopSections ??= {}; d.shopFrom ??= key(weekStart(new Date())); d.shopCleared ??= {}; d.shopTicks ??= {}; d.shopUseBy ??= {}; d.buckets ??= []; d.recipeTags ??= []; d.eatOut ??= {}; d.eatOutPlace ??= {}; d.places ??= []; d.placeTags ??= []; d.picks ??= {}; d.splitPeople ??= [];
   // The first Split page kept costs between us and with others separately; now it's one list.
   if (!Array.isArray(d.txns)) { d.txns = upgradeSplits(d.splits, d.others, uid); for (const p of peopleIn(d.txns, [])) if (!d.splitPeople.includes(p)) d.splitPeople.push(p); }
   delete d.splits; delete d.others;
+  // Weeks used to start on Monday; they now start on Sunday. Move weekly data from each
+  // Monday onto the Sunday before it, the week that now holds six of its seven days. Once only.
+  if (d.weekStarts !== 'sun') { moveWeeksToSunday(d); d.weekStarts = 'sun'; }
   for (const c of d.cats) if (c.fixed === undefined && /\b(rent|transport)\b/i.test(c.name)) c.fixed = true;
   // Fun money, discretionary and savings split what's left, in proportion to what they were set to.
   for (const c of d.cats) if (c.share === undefined && !c.fixed && /fun|discretion|saving/i.test(c.name)) c.share = num(c.ella) + num(c.jackson);
@@ -369,7 +405,7 @@ export function occurs(c: Chore, d: Date) {
 
 export function describe(s: Schedule) {
   const f = (k: string) => { const d = parse(k); return d.getDate() + ' ' + MON[d.getMonth()]; };
-  if (s.type === 'weekly') return s.days.length === 7 ? 'Every day' : 'Every ' + s.days.slice().sort().map(i => DOW[i]).join(', ');
+  if (s.type === 'weekly') return s.days.length === 7 ? 'Every day' : 'Every ' + s.days.slice().sort().map(i => DOW_MON[i]).join(', ');
   if (s.type === 'every') return s.n === 7 ? 'Weekly from ' + f(s.start) : s.n === 14 ? 'Fortnightly from ' + f(s.start) : 'Every ' + s.n + ' days from ' + f(s.start);
   if (s.type === 'monthly') return 'Monthly on the ' + ord(s.dom);
   return 'Once · ' + f(s.date);
