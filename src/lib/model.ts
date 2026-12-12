@@ -231,6 +231,8 @@ export interface HouseholdData {
   placeTags: string[];
   /** Bucket items picked for a planned meal: `${dateKey}|${meal}` → bucket id → item names. */
   picks: Record<string, Record<string, string[]>>;
+  /** Buckets added to one planned meal only (e.g. vegetables with tonight's stew): `${dateKey}|${meal}` → uses. */
+  slotBuckets: Record<string, BucketUse[]>;
   /** The Split page: costs and settle-ups, Splitwise-style. */
   txns: Txn[];
   /** People outside the household you split with, kept as reusable tags. */
@@ -319,6 +321,7 @@ export function seed(today = new Date()): HouseholdData {
     places: [],
     placeTags: [],
     picks: {},
+    slotBuckets: {},
     txns: [],
     weekStarts: 'sun',
     splitPeople: [],
@@ -366,7 +369,7 @@ export function migrate(d: any): HouseholdData | null {
     ];
   }
   delete d.income;
-  d.recipes ??= []; d.plan ??= {}; d.chores ??= []; d.done ??= {}; d.prices ??= []; d.staples ??= []; d.extras ??= {}; d.spends ??= {}; d.events ??= []; d.tags ??= []; d.shopExtras ??= {}; d.shopSections ??= {}; d.shopFrom ??= key(weekStart(new Date())); d.shopCleared ??= {}; d.shopTicks ??= {}; d.shopUseBy ??= {}; d.buckets ??= []; d.recipeTags ??= []; d.eatOut ??= {}; d.eatOutPlace ??= {}; d.places ??= []; d.placeTags ??= []; d.picks ??= {}; d.splitPeople ??= [];
+  d.recipes ??= []; d.plan ??= {}; d.chores ??= []; d.done ??= {}; d.prices ??= []; d.staples ??= []; d.extras ??= {}; d.spends ??= {}; d.events ??= []; d.tags ??= []; d.shopExtras ??= {}; d.shopSections ??= {}; d.shopFrom ??= key(weekStart(new Date())); d.shopCleared ??= {}; d.shopTicks ??= {}; d.shopUseBy ??= {}; d.buckets ??= []; d.recipeTags ??= []; d.eatOut ??= {}; d.eatOutPlace ??= {}; d.places ??= []; d.placeTags ??= []; d.picks ??= {}; d.slotBuckets ??= {}; d.splitPeople ??= [];
   // The first Split page kept costs between us and with others separately; now it's one list.
   if (!Array.isArray(d.txns)) { d.txns = upgradeSplits(d.splits, d.others, uid); for (const p of peopleIn(d.txns, [])) if (!d.splitPeople.includes(p)) d.splitPeople.push(p); }
   delete d.splits; delete d.others;

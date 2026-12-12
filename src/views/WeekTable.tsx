@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { addDays, DOW, key } from '../lib/dates';
-import { BLANK_PICK, EAT_OUT, eatOutName, HouseholdData, Meal, MEAL_LABEL, MEALS, money, norm, occurs, OWNERS, Place, PLACE_KIND_LABEL, Recipe, uid, mealRecipes } from '../lib/model';
-import { costContext, recipeCost, searchRecipes } from '../lib/food';
+import { BLANK_PICK, BucketUse, EAT_OUT, eatOutName, HouseholdData, Meal, MEAL_LABEL, MEALS, money, norm, occurs, OWNERS, Place, PLACE_KIND_LABEL, Recipe, uid, mealRecipes } from '../lib/model';
+import { costContext, mealRecipe, recipeCost, searchRecipes } from '../lib/food';
+import Sheet from './Sheet';
 import BucketPickDialog from './BucketPickDialog';
 import { PlaceDialog } from './PlacesPage';
 import type { Update } from '../Household';
@@ -22,11 +23,13 @@ export default function WeekTable({ D, update, mon }: Props) {
   const [newPlace, setNewPlace] = useState<{ slot: string; name: string } | null>(null);
   /** Breakfast or "other" slots opened for adding, though nothing is planned there yet. */
   const [shown, setShown] = useState<Set<string>>(new Set());
+  /** Slot getting an extra bucket, for that meal only. */
+  const [addingBucket, setAddingBucket] = useState<string | null>(null);
 
   const tk = key(new Date());
   const rBy = new Map(D.recipes.map(r => [r.id, r]));
   const prices = costContext(D);
-  const cost = (r: Recipe, slot?: string) => recipeCost(r, prices, slot ? D.picks[slot] : undefined);
+  const cost = (r: Recipe, slot?: string) => (slot ? recipeCost(mealRecipe(D, r, slot), prices, D.picks[slot]) : recipeCost(r, prices));
 
   const days = DOW.map((dow, i) => {
     const d = addDays(mon, i), k = key(d);
@@ -64,7 +67,7 @@ export default function WeekTable({ D, update, mon }: Props) {
       if (rid) p[meal] = rid; else delete p[meal];
       if (Object.keys(p).length) x.plan[k] = p; else delete x.plan[k];
       // Picks belong to the recipe that was there.
-      if (changed) { delete x.picks[slot]; delete x.eatOut[slot]; delete x.eatOutPlace[slot]; }
+      if (changed) { delete x.picks[slot]; delete x.slotBuckets[slot]; delete x.eatOut[slot]; delete x.eatOutPlace[slot]; }
     });
     close();
     // A recipe with buckets asks straight away which items to use.
@@ -76,7 +79,7 @@ export default function WeekTable({ D, update, mon }: Props) {
     const [k, meal] = slot.split('|') as [string, Meal];
     update(x => {
       x.plan[k] = { ...(x.plan[k] ?? {}), [meal]: EAT_OUT };
-      delete x.picks[slot];
+      delete x.picks[slot]; delete x.slotBuckets[slot];
       x.eatOut[slot] = p.name;
       x.eatOutPlace[slot] = p.id;
     });
@@ -127,7 +130,7 @@ export default function WeekTable({ D, update, mon }: Props) {
                     {r && <span className="slot-cost">{money(cost(r, slot))}</span>}
                   </>)}
                 </button>
-                {r?.buckets?.length ? <BucketLine D={D} recipe={r} picks={D.picks[slot] ?? {}} onOpen={() => setPicking(slot)} /> : null}
+                {r && mealRecipe(D, r, slot).buckets?.length ? <BucketLine D={D} recipe={mealRecipe(D, r, slot)} picks={D.picks[slot] ?? {}} onOpen={() => setPicking(slot)} /> : null}
                 {picker === slot && (
                   <>
                     <div className="scrim" onClick={close} />
@@ -188,6 +191,7 @@ export default function WeekTable({ D, update, mon }: Props) {
                       <div className="picker-actions">
                         {canCreate && <button className="pill-sm dark" onClick={createFromPick}>+ New “{query}”</button>}
                         {!out && <button className="pill-sm" onClick={() => { setMeal(slot, EAT_OUT); setPicker(slot); }}>🍽 Eat out</button>}
+                        {r && <button className="pill-sm" onClick={() => { close(); setAddingBucket(slot); }} title="Add a bucket, like vegetables, to this meal only">🪣 Add a bucket</button>}
                         {(r || out) && <button className="pill-sm" onClick={() => setMeal(slot, null)}>Clear</button>}
                       </div>
                     </div>
@@ -230,11 +234,28 @@ export default function WeekTable({ D, update, mon }: Props) {
       </div>
       {picking && (() => {
         const [k, meal] = picking.split('|') as [string, Meal];
+        const base = rBy.get(D.plan[k]?.[meal] ?? '');
+        const r = base && mealRecipe(D, base, picking);
+        const day = days.find(d => d.k === k);
+        return r ? (
+          <BucketPickDialog key={JSON.stringify(r.buckets)} D={D} recipe={r} label={(day?.dow ?? '') + ' ' + MEAL_LABEL[meal].toLowerCase()} picks={D.picks[picking] ?? {}}
+            onSave={p => update(x => { x.picks[picking] = p; })} onClose={() => setPicking(null)} />
+        ) : null;
+      })()}
+      {addingBucket && (() => {
+        const [k, meal] = addingBucket.split('|') as [string, Meal];
         const r = rBy.get(D.plan[k]?.[meal] ?? '');
         const day = days.find(d => d.k === k);
         return r ? (
-          <BucketPickDialog D={D} recipe={r} label={(day?.dow ?? '') + ' ' + MEAL_LABEL[meal].toLowerCase()} picks={D.picks[picking] ?? {}}
-            onSave={p => update(x => { x.picks[picking] = p; })} onClose={() => setPicking(null)} />
+          <AddBucketSheet D={D} recipe={r} label={(day?.dow ?? '') + ' ' + MEAL_LABEL[meal].toLowerCase()} added={D.slotBuckets[addingBucket] ?? []}
+            onChange={uses => update(x => {
+              if (uses.length) x.slotBuckets[addingBucket] = uses; else delete x.slotBuckets[addingBucket];
+              // Picks beyond a bucket's new count are dropped.
+              const all = mealRecipe(x, r, addingBucket).buckets ?? [], p = x.picks[addingBucket];
+              if (p) for (const b of Object.keys(p)) { const u = all.find(z => z.bucket === b); if (!u) delete p[b]; else p[b] = p[b].slice(0, u.count); }
+            })}
+            onPick={() => { const s = addingBucket; setAddingBucket(null); setPicking(s); }}
+            onClose={() => setAddingBucket(null)} />
         ) : null;
       })()}
       {newPlace && (
@@ -242,6 +263,55 @@ export default function WeekTable({ D, update, mon }: Props) {
           onSaved={p => { update(x => { x.eatOutPlace[newPlace.slot] = p.id; x.eatOut[newPlace.slot] = p.name; }); close(); }} />
       )}
     </section>
+  );
+}
+
+/** Add a bucket to one planned meal only: which bucket and how many items, then pick them. */
+function AddBucketSheet({ D, recipe, label, added, onChange, onPick, onClose }: {
+  D: HouseholdData; recipe: Recipe; label: string; added: BucketUse[];
+  onChange: (uses: BucketUse[]) => void; onPick: () => void; onClose: () => void;
+}) {
+  const [bucket, setBucket] = useState(() => D.buckets.find(b => !added.some(u => u.bucket === b.id) && !recipe.buckets?.some(u => u.bucket === b.id))?.id ?? D.buckets[0]?.id ?? '');
+  const [count, setCount] = useState(1);
+  const name = (id: string) => D.buckets.find(b => b.id === id)?.name ?? 'Bucket';
+  const add = () => {
+    if (!bucket) return;
+    const has = added.find(u => u.bucket === bucket);
+    onChange(has ? added.map(u => (u.bucket === bucket ? { ...u, count: u.count + count } : u)) : [...added, { bucket, count }]);
+    onPick();
+  };
+  return (
+    <Sheet title={'Add to ' + recipe.name} onClose={onClose}>
+      <div className="sheet-form">
+        <p className="note" style={{ margin: 0 }}>Just for {label}: the recipe itself doesn’t change.</p>
+        {added.length > 0 && (
+          <div className="row" style={{ gap: 6 }}>
+            {added.map(u => (
+              <span key={u.bucket} className="mini-tag on">🪣 {u.count} from {name(u.bucket)}
+                <button className="mini-tag-x" aria-label={'Remove ' + name(u.bucket)} onClick={() => onChange(added.filter(z => z.bucket !== u.bucket))}>×</button>
+              </span>
+            ))}
+          </div>
+        )}
+        {D.buckets.length ? (<>
+          <label className="field-label">Bucket
+            <select className="field-sm" value={bucket} onChange={e => setBucket(e.target.value)} aria-label="Bucket">
+              {D.buckets.map(b => <option key={b.id} value={b.id}>{b.name}{recipe.buckets?.some(u => u.bucket === b.id) ? ' (already in the recipe)' : ''}</option>)}
+            </select>
+          </label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span className="note">How many items</span>
+            <div className="seg" role="group" aria-label="How many items">
+              {[1, 2, 3, 4].map(n => <button key={n} className={count === n ? 'on' : ''} aria-pressed={count === n} onClick={() => setCount(n)}>{n}</button>)}
+            </div>
+          </div>
+          <div className="row" style={{ gap: 12, alignItems: 'center' }}>
+            <button className="pill dark" onClick={add}>Add and pick</button>
+            <button className="link-btn" onClick={onClose}>{added.length ? 'Done' : 'Cancel'}</button>
+          </div>
+        </>) : <p className="note">No buckets yet. Make one on the Recipes page (Food › Recipes › Buckets).</p>}
+      </div>
+    </Sheet>
   );
 }
 

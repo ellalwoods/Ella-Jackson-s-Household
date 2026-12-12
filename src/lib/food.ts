@@ -15,6 +15,21 @@ export interface PlannedMeal {
 /** Key for a planned meal's bucket picks. */
 export const slotKey = (dateKey: string, meal: Meal) => dateKey + '|' + meal;
 
+/**
+ * A recipe as planned in one slot: its own buckets plus any added for just that meal.
+ * Adding a bucket the recipe already has adds to its count.
+ */
+export function mealRecipe(D: HouseholdData, r: Recipe, slot: string): Recipe {
+  const extra = D.slotBuckets?.[slot];
+  if (!extra?.length) return r;
+  const buckets = (r.buckets ?? []).map(u => ({ ...u }));
+  for (const e of extra) {
+    const same = buckets.find(u => u.bucket === e.bucket);
+    if (same) same.count += e.count; else buckets.push({ ...e });
+  }
+  return { ...r, buckets };
+}
+
 /** Every planned meal in the week starting `mon`, in day then meal order. */
 export function weekMeals(D: HouseholdData, mon: Date): PlannedMeal[] {
   const rBy = new Map(D.recipes.map(r => [r.id, r]));
@@ -23,7 +38,7 @@ export function weekMeals(D: HouseholdData, mon: Date): PlannedMeal[] {
     const dateKey = key(addDays(mon, day)), p = D.plan[dateKey] ?? {};
     for (const meal of MEALS) {
       const recipe = rBy.get(p[meal] ?? '');
-      if (recipe) out.push({ day, dateKey, meal, recipe, picks: D.picks[slotKey(dateKey, meal)] ?? {} });
+      if (recipe) out.push({ day, dateKey, meal, recipe: mealRecipe(D, recipe, slotKey(dateKey, meal)), picks: D.picks[slotKey(dateKey, meal)] ?? {} });
     }
   }
   return out;
