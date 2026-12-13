@@ -60,14 +60,21 @@ export default function RecipeView({ D, update, recipe: r, mon, picks, meta = []
     ...meta,
   ].filter(Boolean);
   const hasList = r.ingredients.length > 0 || bucketItems.length > 0;
+  // Always there for meal recipes, so it's easy to find; says so when there's nothing to add.
+  const toList = !r.mini && hasList && (
+    missing.length
+      ? <button className="pill-sm dark" onClick={addMissing}>🛒 Add {missing.length} ingredient{missing.length === 1 ? '' : 's'} to shopping list</button>
+      : <button className="pill-sm" disabled title="Everything is already on the shopping list or in the pantry">✓ {added ? 'Added to shopping list' : 'All on the shopping list'}</button>
+  );
 
   return (
     <>
       <h2 className="detail-title">{r.name}</h2>
       {lines.length > 0 && <div className="detail-meta">{lines.join(' · ')}</div>}
       {(r.tags ?? []).length > 0 && <div className="row" style={{ gap: 4 }}>{r.tags!.map(t => <span key={t} className="mini-tag dense">{t}</span>)}</div>}
-      {(actions || link) && (
+      {(actions || link || toList) && (
         <div className="detail-actions">
+          {toList}
           {actions}
           {link && <a className="pill-sm detail-link" href={link} target="_blank" rel="noopener noreferrer">Open recipe ↗</a>}
         </div>
@@ -106,15 +113,7 @@ export default function RecipeView({ D, update, recipe: r, mon, picks, meta = []
             <span><span className="dot6" style={{ background: 'var(--extra)' }} /> Not stocked</span>
           </div>
         )}
-        {!r.mini && hasList && (
-          <div className="recipe-to-list">
-            {added !== null && !missing.length
-              ? <span className="note" role="status">✓ Added {added} to the shopping list</span>
-              : missing.length
-                ? <button className="pill-sm" onClick={addMissing}>+ Add {missing.length} ingredient{missing.length === 1 ? '' : 's'} to the shopping list</button>
-                : <span className="note">Everything’s on the shopping list or in the pantry.</span>}
-          </div>
-        )}
+        {toList && !missing.length && <p className="note" style={{ margin: '10px 0 0' }}>Everything in this recipe is on the shopping list or in the pantry.</p>}
       </section>
 
       {r.method && (
