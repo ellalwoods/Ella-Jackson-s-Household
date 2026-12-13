@@ -787,6 +787,9 @@ a.pill-sm.detail-link { display: inline-flex; align-items: center; color: var(--
 .ing-line-qty { flex: none; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .detail-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
 .detail-legend .dot6 { display: inline-block; vertical-align: middle; margin-right: 2px; }
+.recipe-sheet { max-width: none; gap: 8px; }
+.recipe-sheet .detail-title { font-size: 26px; margin: 0; }
+.recipe-to-list { margin-top: 12px; }
 .method-text { font-size: 16px; line-height: 1.6; white-space: pre-wrap; padding-top: 6px; }
 
 /* Editor on its own page: plain labelled sections. */

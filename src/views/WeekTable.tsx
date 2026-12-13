@@ -3,6 +3,7 @@ import { addDays, DOW, key } from '../lib/dates';
 import { BLANK_PICK, BucketUse, EAT_OUT, eatOutName, HouseholdData, Meal, MEAL_LABEL, MEALS, money, norm, occurs, OWNERS, Place, PLACE_KIND_LABEL, Recipe, uid, mealRecipes } from '../lib/model';
 import { costContext, mealRecipe, recipeCost, searchRecipes } from '../lib/food';
 import Sheet from './Sheet';
+import RecipeView from './RecipeView';
 import BucketPickDialog from './BucketPickDialog';
 import { PlaceDialog } from './PlacesPage';
 import type { Update } from '../Household';
@@ -25,6 +26,9 @@ export default function WeekTable({ D, update, mon }: Props) {
   const [shown, setShown] = useState<Set<string>>(new Set());
   /** Slot getting an extra bucket, for that meal only. */
   const [addingBucket, setAddingBucket] = useState<string | null>(null);
+  /** A planned meal open to read its recipe. */
+  const [viewing, setViewing] = useState<string | null>(null);
+  const openPicker = (slot: string) => { setPicker(slot); setQuery(''); setIdx(0); };
 
   const tk = key(new Date());
   const rBy = new Map(D.recipes.map(r => [r.id, r]));
@@ -119,7 +123,7 @@ export default function WeekTable({ D, update, mon }: Props) {
           <div className="meal-slots">
             {d.meals.filter(m => ALWAYS.includes(m.meal) || m.r || m.out || shown.has(m.slot)).map(({ meal, slot, r, out }, mi) => (
               <div key={meal} style={{ position: 'relative', minWidth: 0 }}>
-                <button className="slot-btn" onClick={() => { setPicker(slot); setQuery(''); setIdx(0); }}
+                <button className="slot-btn" onClick={() => (r ? setViewing(slot) : openPicker(slot))} title={r ? 'Open the recipe' : undefined}
                   style={{ borderColor: r || out ? 'transparent' : 'var(--line)', borderStyle: r || out ? 'solid' : 'dashed', background: out ? 'var(--chip)' : r ? 'var(--panel)' : 'transparent' }}>
                   <span className="slot-label">{MEAL_LABEL[meal]}</span>
                   {out ? (<>
@@ -241,6 +245,24 @@ export default function WeekTable({ D, update, mon }: Props) {
           <BucketPickDialog key={JSON.stringify(r.buckets)} D={D} recipe={r} label={(day?.dow ?? '') + ' ' + MEAL_LABEL[meal].toLowerCase()} picks={D.picks[picking] ?? {}}
             onSave={p => update(x => { x.picks[picking] = p; })} onClose={() => setPicking(null)} />
         ) : null;
+      })()}
+      {viewing && (() => {
+        const [k, meal] = viewing.split('|') as [string, Meal];
+        const base = rBy.get(D.plan[k]?.[meal] ?? '');
+        if (!base) return null;
+        const r = mealRecipe(D, base, viewing), day = days.find(d => d.k === k), slot = viewing;
+        return (
+          <Sheet title={(day ? day.dow + ' ' + day.dateNum + ' · ' : '') + MEAL_LABEL[meal]} onClose={() => setViewing(null)}>
+            <div className="detail recipe-sheet">
+              <RecipeView D={D} update={update} recipe={r} mon={mon} picks={D.picks[slot] ?? {}} actions={<>
+                <button className="pill-sm dark" onClick={() => { setViewing(null); openPicker(slot); }}>Change meal</button>
+                {r.buckets?.length ? <button className="pill-sm" onClick={() => { setViewing(null); setPicking(slot); }}>Pick bucket items</button> : null}
+                <button className="pill-sm" onClick={() => { setViewing(null); setAddingBucket(slot); }}>🪣 Add a bucket</button>
+                <button className="link-btn" onClick={() => { setViewing(null); setMeal(slot, null); }}>Clear</button>
+              </>} />
+            </div>
+          </Sheet>
+        );
       })()}
       {addingBucket && (() => {
         const [k, meal] = addingBucket.split('|') as [string, Meal];

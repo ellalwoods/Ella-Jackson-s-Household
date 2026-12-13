@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { addDays, DOW, key } from '../lib/dates';
-import { Bucket, HouseholdData, Meal, MEAL_LABEL, mealRecipes, MEALS, miniRecipes, money, norm, Recipe, STATE_COLORS } from '../lib/model';
+import { Bucket, HouseholdData, Meal, MEAL_LABEL, mealRecipes, MEALS, miniRecipes, money, norm, Recipe } from '../lib/model';
 import { bucketAverage, fmtQty, isStocked, itemCost, costContext, miniCost, miniOf, recipeCost, searchRecipes } from '../lib/food';
 import type { Update } from '../Household';
-import RecipeEditor, { safeLink } from './RecipeEditor';
+import RecipeEditor from './RecipeEditor';
+import RecipeView from './RecipeView';
 import { confirmRemove } from './confirm';
 import TagFilter from './TagFilter';
 import Sheet from './Sheet';
@@ -83,57 +84,15 @@ export default function RecipesPage({ D, update, mon }: { D: HouseholdData; upda
   const openBucket = open?.startsWith('bucket:') ? D.buckets.find(b => 'bucket:' + b.id === open) : undefined;
   const openRecipe = open && !openBucket ? D.recipes.find(r => r.id === open) : undefined;
   if (openRecipe) {
-    const r = openRecipe, link = safeLink(r.link), cost = r.mini ? miniCost(r, prices) : recipeCost(r, prices), planned = plannedOn(r);
-    const meta = [
-      cost !== null && cost !== undefined ? (r.mini ? money(cost) + ' a batch' : money(cost) + ' a meal · ' + money(cost / 2) + ' each') : '',
-      r.mini ? (inBuckets(r).length ? 'In ' + inBuckets(r).join(', ') : 'Not in a bucket yet') : r.meals.map(m => MEAL_LABEL[m]).join(' · '),
-      !r.mini && planned.length ? 'On ' + planned.join(', ') : '',
-    ].filter(Boolean);
+    const r = openRecipe, planned = plannedOn(r);
+    const meta = r.mini ? [inBuckets(r).length ? 'In ' + inBuckets(r).join(', ') : 'Not in a bucket yet'] : planned.length ? ['On ' + planned.join(', ')] : [];
     return (
       <div className="detail">
         <button className="back-link" onClick={() => go(null)}>← {r.mini ? 'Mini recipes' : 'Recipes'}</button>
-        <h2 className="detail-title">{r.name}</h2>
-        <div className="detail-meta">{meta.join(' · ')}</div>
-        {(r.tags ?? []).length > 0 && <div className="row" style={{ gap: 4 }}>{r.tags!.map(t => <span key={t} className="mini-tag dense">{t}</span>)}</div>}
-        <div className="detail-actions">
+        <RecipeView D={D} update={update} recipe={r} mon={mon} meta={meta} actions={<>
           <button className="pill-sm dark" onClick={() => edit(r.id)}>Edit</button>
-          {link && <a className="pill-sm detail-link" href={link} target="_blank" rel="noopener noreferrer">Open recipe ↗</a>}
           <button className="link-btn" onClick={() => { if (confirmRemove('“' + r.name + '”')) { remove(r.id); go(null); } }}>Remove</button>
-        </div>
-
-        <section className="detail-sec">
-          <div className="sec-label">Ingredients</div>
-          {r.ingredients.map((g, i) => {
-            const c = pantry.get(norm(g.name));
-            const dot = !c ? 'var(--extra)' : isStocked(c) ? STATE_COLORS.Full : STATE_COLORS.Replace;
-            return (
-              <div key={i} className="ing-line">
-                <span className="dot8" style={{ background: dot }} />
-                <span className="ing-line-name">{g.name}</span>
-                <span className="ing-line-qty">{prices.staples.has(norm(g.name)) ? 'staple' : g.qty && g.unit ? fmtQty(g.qty, g.unit) : ''}</span>
-              </div>
-            );
-          })}
-          {(r.buckets ?? []).map(u => {
-            const b = D.buckets.find(z => z.id === u.bucket);
-            return b ? <div key={u.bucket} className="ing-line"><span className="dot8" style={{ background: '#C3A8DE' }} /><span className="ing-line-name">Pick {u.count} from {b.name}</span><span className="ing-line-qty">bucket</span></div> : null;
-          })}
-          {!r.ingredients.length && !r.buckets?.length && <p className="note">No ingredients yet. Tap Edit to add them.</p>}
-          {r.ingredients.length > 0 && (
-            <div className="note detail-legend">
-              <span><span className="dot6" style={{ background: STATE_COLORS.Full }} /> In stock</span>
-              <span><span className="dot6" style={{ background: STATE_COLORS.Replace }} /> Low</span>
-              <span><span className="dot6" style={{ background: 'var(--extra)' }} /> Not stocked</span>
-            </div>
-          )}
-        </section>
-
-        {r.method && (
-          <section className="detail-sec">
-            <div className="sec-label">Method</div>
-            <div className="method-text">{r.method}</div>
-          </section>
-        )}
+        </>} />
       </div>
     );
   }
